@@ -117,7 +117,7 @@ function VerificationShield() {
 
   return (
     <Float speed={2.1} rotationIntensity={0.22} floatIntensity={0.45}>
-      <group ref={shieldRef} position={[1.72, 0.82, 0.95]} scale={0.78}>
+      <group ref={shieldRef} position={[1.38, 0.78, 0.82]} scale={0.7}>
         <mesh geometry={geometry}>
           <meshStandardMaterial
             color="#27D7C5"
@@ -326,7 +326,7 @@ export function DocVerifyScene() {
     <SceneErrorBoundary>
       <div className="relative h-full w-full select-none">
         <Canvas
-          camera={{ position: [0, 0.1, 6.2], fov: 40 }}
+          camera={{ position: [0, 0.1, 7.2], fov: 39 }}
           dpr={[1, 1.75]}
           gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
         >

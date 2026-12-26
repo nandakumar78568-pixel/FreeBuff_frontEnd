@@ -21,21 +21,46 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+const SESSION_HINT_KEY = 'docverify_has_session';
+
+function hasSessionHint(): boolean {
+  try {
+    return localStorage.getItem(SESSION_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setSessionHint(active: boolean): void {
+  try {
+    if (active) localStorage.setItem(SESSION_HINT_KEY, '1');
+    else localStorage.removeItem(SESSION_HINT_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserView | null>(null);
   const [initializing, setInitializing] = useState(true);
 
   const loadSession = useCallback(async () => {
+    if (!hasSessionHint()) {
+      setUser(null);
+      setInitializing(false);
+      return;
+    }
     try {
       const token = await refreshAccessToken();
       if (!token) {
+        setSessionHint(false);
         setUser(null);
         return;
       }
       const profile = await authApi.me();
       setUser(profile);
     } catch {
+      setSessionHint(false);
       setAccessToken(null);
       setUser(null);
     } finally {
@@ -45,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setOnUnauthorized(() => {
+      setSessionHint(false);
       setAccessToken(null);
       setUser(null);
     });
@@ -55,6 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loginApplicant = useCallback(async (identifier: string, otp: string) => {
     const res = await authApi.loginApplicant(identifier.trim(), otp.trim());
     setAccessToken(res.accessToken);
+    setSessionHint(true);
     const profile = await authApi.me();
     setUser(profile);
     return profile;
@@ -63,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loginStaff = useCallback(async (email: string, password: string, totp: string) => {
     const res = await authApi.loginStaff(email.trim(), password, totp.trim());
     setAccessToken(res.accessToken);
+    setSessionHint(true);
     const profile = await authApi.me();
     setUser(profile);
     return profile;
@@ -74,6 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Clear local session even if server cookie was already invalid
     } finally {
+      setSessionHint(false);
       setAccessToken(null);
       setUser(null);
     }
