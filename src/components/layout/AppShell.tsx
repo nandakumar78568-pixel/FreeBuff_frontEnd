@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -55,8 +55,22 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationView[]>([]);
   const [notifLoading, setNotifLoading] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const canReadNotifications = user?.role === 'ADMIN' || user?.role === 'AUDITOR';
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === 'Escape' && notifOpen) {
+        setNotifOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [notifOpen]);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -267,13 +281,17 @@ export function AppShell({ children }: { children: ReactNode }) {
             <form onSubmit={handleSearch} className="relative hidden md:block">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle" />
               <input
+                ref={searchInputRef}
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search documents…"
                 aria-label="Search documents"
-                className="h-9 w-52 rounded-xl border border-line-subtle bg-bg-secondary pl-8 pr-3 text-xs text-ink-primary placeholder:text-ink-subtle focus:border-accent-primary focus:outline-none lg:w-64"
+                className="h-9 w-52 rounded-xl border border-line-subtle bg-bg-secondary pl-8 pr-12 text-xs text-ink-primary placeholder:text-ink-subtle focus:border-accent-primary focus:outline-none lg:w-64"
               />
+              <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-line-subtle bg-bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-subtle">
+                ⌘K
+              </kbd>
             </form>
 
             {/* Theme toggle */}
@@ -292,6 +310,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setNotifOpen((o) => !o)}
                 aria-label="Notifications"
+                aria-expanded={notifOpen}
                 className="flex h-9 w-9 items-center justify-center rounded-xl border border-line-subtle bg-bg-secondary text-ink-muted transition hover:border-line-strong hover:text-ink-primary"
               >
                 <Bell className="h-4 w-4" />

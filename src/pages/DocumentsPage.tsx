@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Download,
   ExternalLink,
   FilePlus2,
@@ -25,7 +27,6 @@ import type { CategoryView, DocumentStatus, DocumentType } from '@/types/api';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { CardSkeleton, EmptyState, ErrorBanner } from '@/components/common/Feedback';
-import { modalBackdrop, modalPanel } from '@/animations/variants';
 import {
   canAccessApplications,
   canReview,
@@ -56,13 +57,24 @@ export default function DocumentsPage() {
   const [deleteTarget, setDeleteTarget] = useState<EnrichedDocument | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [sortKey, setSortKey] = useState<'type' | 'version' | 'uploaded' | 'status'>('uploaded');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
   // New application modal (for APPLICANT)
   const [newAppOpen, setNewAppOpen] = useState(false);
+  const newAppDialogRef = useRef<HTMLDialogElement>(null);
+  const newAppTitleId = useId();
   const [categories, setCategories] = useState<CategoryView[]>([]);
   const [selectedCat, setSelectedCat] = useState('');
   const [year, setYear] = useState(new Date().getFullYear());
   const [creatingApp, setCreatingApp] = useState(false);
+
+  useEffect(() => {
+    const dialog = newAppDialogRef.current;
+    if (!dialog) return;
+    if (newAppOpen && !dialog.open) dialog.showModal();
+    else if (!newAppOpen && dialog.open) dialog.close();
+  }, [newAppOpen]);
 
   useEffect(() => {
     const q = searchParams.get('q');
@@ -83,7 +95,7 @@ export default function DocumentsPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return documents.filter((doc) => {
+    const list = documents.filter((doc) => {
       if (statusFilter !== 'ALL' && doc.status !== statusFilter) return false;
       if (typeFilter !== 'ALL' && doc.type !== typeFilter) return false;
       if (q) {
@@ -92,7 +104,35 @@ export default function DocumentsPage() {
       }
       return true;
     });
-  }, [documents, query, statusFilter, typeFilter]);
+
+    return [...list].sort((a, b) => {
+      const dir = sortDir === 'asc' ? 1 : -1;
+      if (sortKey === 'type') return formatDocType(a.type).localeCompare(formatDocType(b.type)) * dir;
+      if (sortKey === 'version') return (a.currentVersion - b.currentVersion) * dir;
+      if (sortKey === 'status') return a.status.localeCompare(b.status) * dir;
+      const timeA = a.versions?.[a.versions.length - 1]?.uploadedAt || a.createdAt || '';
+      const timeB = b.versions?.[b.versions.length - 1]?.uploadedAt || b.createdAt || '';
+      return timeA.localeCompare(timeB) * dir;
+    });
+  }, [documents, query, statusFilter, typeFilter, sortKey, sortDir]);
+
+  const toggleSort = (key: 'type' | 'version' | 'uploaded' | 'status') => {
+    if (sortKey === key) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDir(key === 'uploaded' ? 'desc' : 'asc');
+    }
+  };
+
+  const renderSortIcon = (key: 'type' | 'version' | 'uploaded' | 'status') => {
+    if (sortKey !== key) return <ArrowUpDown className="h-3 w-3 opacity-50" />;
+    return sortDir === 'asc' ? (
+      <ArrowUp className="h-3 w-3 text-accent-primary" />
+    ) : (
+      <ArrowDown className="h-3 w-3 text-accent-primary" />
+    );
+  };
 
   const uniqueTypes = useMemo(() => {
     const set = new Set<DocumentType>();
@@ -348,12 +388,60 @@ export default function DocumentsPage() {
             <table className="w-full min-w-[780px] text-left text-sm">
               <thead>
                 <tr className="border-b border-line-subtle bg-bg-secondary/60 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                  <th className="px-5 py-3.5">Document</th>
-                  <th className="px-4 py-3.5">Application</th>
-                  <th className="px-4 py-3.5">Version</th>
-                  <th className="px-4 py-3.5">Uploaded</th>
-                  <th className="px-4 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th
+                    scope="col"
+                    aria-sort={sortKey === 'type' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="px-5 py-3.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('type')}
+                      className="inline-flex items-center gap-1.5 uppercase tracking-wider hover:text-ink-primary"
+                    >
+                      Document {renderSortIcon('type')}
+                    </button>
+                  </th>
+                  <th scope="col" className="px-4 py-3.5">Application</th>
+                  <th
+                    scope="col"
+                    aria-sort={sortKey === 'version' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="px-4 py-3.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('version')}
+                      className="inline-flex items-center gap-1.5 uppercase tracking-wider hover:text-ink-primary"
+                    >
+                      Version {renderSortIcon('version')}
+                    </button>
+                  </th>
+                  <th
+                    scope="col"
+                    aria-sort={sortKey === 'uploaded' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="px-4 py-3.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('uploaded')}
+                      className="inline-flex items-center gap-1.5 uppercase tracking-wider hover:text-ink-primary"
+                    >
+                      Uploaded {renderSortIcon('uploaded')}
+                    </button>
+                  </th>
+                  <th
+                    scope="col"
+                    aria-sort={sortKey === 'status' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="px-4 py-3.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('status')}
+                      className="inline-flex items-center gap-1.5 uppercase tracking-wider hover:text-ink-primary"
+                    >
+                      Status {renderSortIcon('status')}
+                    </button>
+                  </th>
+                  <th scope="col" className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line-subtle">
@@ -453,76 +541,76 @@ export default function DocumentsPage() {
       />
 
       {/* New Application Modal */}
-      <AnimatePresence>
-        {newAppOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-            <motion.div
-              variants={modalBackdrop}
-              initial="hidden"
-              animate="visible"
-              exit="exit"
+      <dialog
+        ref={newAppDialogRef}
+        aria-labelledby={newAppTitleId}
+        {...({ closedby: creatingApp ? 'none' : 'any' } as Record<string, string>)}
+        onCancel={(e) => {
+          e.preventDefault();
+          if (!creatingApp) setNewAppOpen(false);
+        }}
+        className="surface-card m-auto w-full max-w-md bg-bg-surface p-6 text-ink-primary backdrop:bg-black/65 backdrop:backdrop-blur-sm"
+      >
+        <form onSubmit={handleCreateApplication} className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h1 id={newAppTitleId} className="font-display text-lg font-bold text-ink-primary">
+              Start New Application
+            </h1>
+            <button
+              type="button"
               onClick={() => setNewAppOpen(false)}
-              className="absolute inset-0 bg-black/65 backdrop-blur-sm"
-            />
-            <motion.form
-              variants={modalPanel}
-              initial="hidden"
-              animate="visible"
-              exit="exit"
-              onSubmit={handleCreateApplication}
-              className="surface-card relative z-10 w-full max-w-md space-y-4 p-6"
+              disabled={creatingApp}
+              aria-label="Close dialog"
+              className="rounded-lg p-1 text-ink-muted hover:text-ink-primary"
             >
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-lg font-bold text-ink-primary">Start New Application</h2>
-                <button
-                  type="button"
-                  onClick={() => setNewAppOpen(false)}
-                  className="rounded-lg p-1 text-ink-muted hover:text-ink-primary"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-ink-muted">
-                  Admission Category
-                </label>
-                <select
-                  value={selectedCat}
-                  onChange={(e) => setSelectedCat(e.target.value)}
-                  className="input-field"
-                  required
-                >
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-ink-muted">Admission Year</label>
-                <input
-                  type="number"
-                  min={2000}
-                  max={2100}
-                  value={year}
-                  onChange={(e) => setYear(Number(e.target.value))}
-                  className="input-field"
-                  required
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setNewAppOpen(false)} className="btn-secondary">
-                  Cancel
-                </button>
-                <button type="submit" disabled={creatingApp || !selectedCat} className="btn-primary">
-                  {creatingApp ? 'Creating…' : 'Create Application'}
-                </button>
-              </div>
-            </motion.form>
+              <X className="h-4 w-4" />
+            </button>
           </div>
-        )}
-      </AnimatePresence>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-ink-muted">
+              Admission Category
+            </label>
+            <select
+              value={selectedCat}
+              onChange={(e) => setSelectedCat(e.target.value)}
+              className="input-field"
+              required
+              autoFocus
+            >
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.code})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-ink-muted">Admission Year</label>
+            <input
+              type="number"
+              min={2000}
+              max={2100}
+              value={year}
+              onChange={(e) => setYear(Number(e.target.value))}
+              className="input-field"
+              required
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setNewAppOpen(false)}
+              disabled={creatingApp}
+              className="btn-secondary"
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={creatingApp || !selectedCat} className="btn-primary">
+              {creatingApp ? 'Creating…' : 'Create Application'}
+            </button>
+          </div>
+        </form>
+      </dialog>
     </div>
   );
 }

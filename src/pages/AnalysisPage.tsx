@@ -23,6 +23,7 @@ import type {
   FindingEvidence,
   FindingView,
   ValidationReportView,
+  ValidationRunView,
 } from '@/types/api';
 import { DocumentViewer } from '@/components/analysis/DocumentViewer';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -62,6 +63,7 @@ export default function AnalysisPage() {
   const [report, setReport] = useState<ValidationReportView | null>(null);
   const [decisions, setDecisions] = useState<DecisionView[]>([]);
   const [runningValidation, setRunningValidation] = useState(false);
+  const [activeRun, setActiveRun] = useState<ValidationRunView | null>(null);
   const [requestingVerify, setRequestingVerify] = useState(false);
 
   // Disposition form
@@ -175,6 +177,7 @@ export default function AnalysisPage() {
     setRunningValidation(true);
     try {
       const run = await analysisApi.runValidation(selectedAppId);
+      setActiveRun(run);
       success('Validation run started', `Evaluating active rules (${run.status})…`);
 
       // Poll up to 8 times
@@ -182,6 +185,7 @@ export default function AnalysisPage() {
       for (let i = 0; i < 8 && current.status === 'RUNNING'; i++) {
         await new Promise((r) => setTimeout(r, 900));
         current = await analysisApi.getValidationRun(run.id);
+        setActiveRun(current);
       }
 
       await loadAppAnalysis(selectedAppId);
@@ -327,6 +331,35 @@ export default function AnalysisPage() {
           )}
         </div>
       </div>
+
+      {/* Live Validation Run Progress */}
+      {activeRun && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent-primary/25 bg-accent-primary/10 px-4 py-2.5 text-xs">
+          <div className="flex items-center gap-2.5">
+            {activeRun.status === 'RUNNING' ? (
+              <RefreshCw className="h-3.5 w-3.5 animate-spin text-accent-primary" />
+            ) : (
+              <CheckCircle2 className="h-3.5 w-3.5 text-accent-secondary" />
+            )}
+            <span className="font-semibold text-ink-primary">
+              Validation Run {activeRun.status}
+            </span>
+            <span className="text-ink-muted">
+              {activeRun.rulesEvaluated} rules evaluated · {activeRun.failedRules} failed ·{' '}
+              {activeRun.findingCount} findings
+            </span>
+          </div>
+          {activeRun.status !== 'RUNNING' && (
+            <button
+              type="button"
+              onClick={() => setActiveRun(null)}
+              className="text-[11px] font-medium text-ink-muted hover:text-ink-primary"
+            >
+              Dismiss
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Document Switcher Pills */}
       {appDocs.length > 0 && (

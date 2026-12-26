@@ -125,7 +125,29 @@ export function DocumentViewer({
     });
 
   return (
-    <div className="flex h-full min-h-[540px] flex-col overflow-hidden rounded-2xl border border-line-subtle bg-bg-secondary/65">
+    <div
+      tabIndex={0}
+      aria-label="Document preview viewer"
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowLeft' && isPdf && page > 1) {
+          e.preventDefault();
+          onPageChange(page - 1);
+        } else if (e.key === 'ArrowRight' && isPdf && page < numPages) {
+          e.preventDefault();
+          onPageChange(page + 1);
+        } else if (e.key === '+' || e.key === '=') {
+          e.preventDefault();
+          setScale((s) => Math.min(2.4, Number((s + 0.15).toFixed(2))));
+        } else if (e.key === '-') {
+          e.preventDefault();
+          setScale((s) => Math.max(0.5, Number((s - 0.15).toFixed(2))));
+        } else if (e.key === '0') {
+          e.preventDefault();
+          setScale(1.1);
+        }
+      }}
+      className="flex h-full min-h-[540px] flex-col overflow-hidden rounded-2xl border border-line-subtle bg-bg-secondary/65 focus:outline-none focus:ring-2 focus:ring-accent-primary/40"
+    >
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle bg-bg-surface px-4 py-2.5">
         <div className="flex items-center gap-1.5">

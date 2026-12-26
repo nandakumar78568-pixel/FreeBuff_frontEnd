@@ -1,4 +1,4 @@
-import { Component, useMemo, useRef, type ReactNode } from 'react';
+import { Component, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Float, RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
@@ -110,6 +110,12 @@ function VerificationShield() {
     });
   }, []);
 
+  useEffect(() => {
+    return () => {
+      geometry.dispose();
+    };
+  }, [geometry]);
+
   useFrame((state) => {
     if (!shieldRef.current) return;
     shieldRef.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.7) * 0.28 - 0.25;
@@ -190,7 +196,21 @@ function SceneRig() {
   const secondaryTex = useMemo(() => createDocumentTexture('secondary'), []);
   const tertiaryTex = useMemo(() => createDocumentTexture('tertiary'), []);
 
+  useEffect(() => {
+    return () => {
+      primaryTex.dispose();
+      secondaryTex.dispose();
+      tertiaryTex.dispose();
+    };
+  }, [primaryTex, secondaryTex, tertiaryTex]);
+
   useFrame((state, delta) => {
+    // Smooth camera intro transition
+    state.camera.position.x = THREE.MathUtils.lerp(state.camera.position.x, 0, delta * 2.2);
+    state.camera.position.y = THREE.MathUtils.lerp(state.camera.position.y, 0.1, delta * 2.2);
+    state.camera.position.z = THREE.MathUtils.lerp(state.camera.position.z, 7.2, delta * 2.2);
+    state.camera.lookAt(0, 0, 0);
+
     const t = state.clock.elapsedTime;
     if (rigRef.current) {
       const targetX = state.pointer.x * 0.34;
@@ -326,7 +346,7 @@ export function DocVerifyScene() {
     <SceneErrorBoundary>
       <div className="relative h-full w-full select-none">
         <Canvas
-          camera={{ position: [0, 0.1, 7.2], fov: 39 }}
+          camera={{ position: [0, 0.45, 9.2], fov: 39 }}
           dpr={[1, 1.75]}
           gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
         >

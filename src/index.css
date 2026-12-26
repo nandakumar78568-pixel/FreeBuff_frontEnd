@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
   --bg-primary: #F4F6FB;
   --bg-secondary: #ECEFF7;
   --bg-surface: #FFFFFF;
@@ -17,6 +18,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --bg-primary: #080B14;
   --bg-secondary: #101625;
   --bg-surface: #151D2E;
@@ -171,6 +173,16 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
+}
+
+/* Native modal dialog scroll containment */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 /* Custom subtle scrollbars */
